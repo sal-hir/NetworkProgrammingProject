@@ -39,6 +39,10 @@ public class QuizClientController {
         void onStatusUpdate(String statusText);
         void onErrorMessage(String errorMessage);
         void onDisconnected(String reason);
+
+        /** [Member 3] UDP timer packet statistics (sequence, received, out-of-order, lost). */
+        default void onUdpTimerStats(long lastSeq, long received, long outOfOrder, long lost) {
+        }
     }
 
     private final QuizListener listener;
@@ -50,7 +54,7 @@ public class QuizClientController {
     private Socket tcpSocket;
     private PrintWriter tcpOut;
     private BufferedReader tcpIn;
-    private DatagramSocket udpReceiver;
+    private TimerUDPListener udpTimerListener; // [Member 3] UDP countdown receiver thread
 
     public QuizClientController(QuizListener listener) {
         this.listener = listener;
@@ -132,8 +136,24 @@ public class QuizClientController {
         this.serverIp = cleanIp;
         this.playerName = cleanName;
 
-        udpReceiver = new DatagramSocket(0);
-        int localUdpPort = udpReceiver.getLocalPort();
+        // [Member 3] Ephemeral UDP port + dedicated listener thread for TIME/STATUS datagrams
+        udpTimerListener = new TimerUDPListener(new TimerUDPListener.Callback() {
+            @Override
+            public void onTime(int secondsRemaining) {
+                SwingUtilities.invokeLater(() -> listener.onTimerUpdate(secondsRemaining));
+            }
+
+            @Override
+            public void onStatus(String text) {
+                SwingUtilities.invokeLater(() -> listener.onStatusUpdate(text));
+            }
+
+            @Override
+            public void onStats(long lastSeq, long received, long outOfOrder, long lost) {
+                SwingUtilities.invokeLater(() -> listener.onUdpTimerStats(lastSeq, received, outOfOrder, lost));
+            }
+        });
+        int localUdpPort = udpTimerListener.getLocalPort();
 
         try {
             tcpSocket = new Socket(cleanIp, Protocol.NIO_GAME_PORT);
@@ -141,16 +161,14 @@ public class QuizClientController {
             tcpOut = new PrintWriter(new OutputStreamWriter(tcpSocket.getOutputStream(), StandardCharsets.UTF_8), true);
             tcpIn = new BufferedReader(new InputStreamReader(tcpSocket.getInputStream(), StandardCharsets.UTF_8));
         } catch (IOException e) {
-            udpReceiver.close();
-            udpReceiver = null;
+            udpTimerListener.stop();
+            udpTimerListener = null;
             throw e;
         }
 
         connected = true;
 
-        Thread udpThread = new Thread(this::runUdpLoop, "client-udp-listener");
-        udpThread.setDaemon(true);
-        udpThread.start();
+        udpTimerListener.start();
 
         Thread tcpThread = new Thread(this::runTcpLoop, "client-tcp-reader");
         tcpThread.setDaemon(true);
@@ -210,41 +228,6 @@ public class QuizClientController {
         Path outFile = Paths.get(safeFilePrefix + "_MatchReceipt.txt");
         Files.writeString(outFile, receiptText, StandardCharsets.UTF_8);
         return receiptText;
-    }
-
-    private void runUdpLoop() {
-        byte[] buffer = new byte[1024];
-        while (connected && udpReceiver != null && !udpReceiver.isClosed()) {
-            DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-            try {
-                udpReceiver.receive(packet);
-                String msg = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8).trim();
-                handleUdpMessage(msg);
-            } catch (IOException e) {
-                if (connected) {
-                    break;
-                }
-            }
-        }
-    }
-
-    private void handleUdpMessage(String msg) {
-        String[] parts = msg.split("\\|", 2);
-        if (parts.length < 2) {
-            return;
-        }
-        String type = parts[0];
-        String payload = parts[1];
-
-        if (Protocol.MSG_TIME.equals(type)) {
-            try {
-                int seconds = Integer.parseInt(payload.trim());
-                SwingUtilities.invokeLater(() -> listener.onTimerUpdate(seconds));
-            } catch (NumberFormatException ignored) {
-            }
-        } else if (Protocol.MSG_STATUS.equals(type)) {
-            SwingUtilities.invokeLater(() -> listener.onStatusUpdate(payload));
-        }
     }
 
     private void runTcpLoop() {
@@ -340,9 +323,9 @@ public class QuizClientController {
             }
             tcpSocket = null;
         }
-        if (udpReceiver != null) {
-            udpReceiver.close();
-            udpReceiver = null;
+        if (udpTimerListener != null) {
+            udpTimerListener.stop();
+            udpTimerListener = null;
         }
         tcpOut = null;
         tcpIn = null;
