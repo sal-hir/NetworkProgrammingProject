@@ -52,7 +52,9 @@ public class ServerMain {
                 } else if ("status".equals(cmd)) {
                     System.out.println("[ServerMain] Phase=" + gameState.getPhase()
                             + ", Round=" + gameState.getCurrentRoundNumber() + "/" + gameState.getTotalRounds()
-                            + ", Scores=" + gameState.getLeaderboardCsv());
+                            + ", Scores=" + gameState.getLeaderboardCsv()
+                            + ", UDP timer thread alive=" + timerBroadcaster.isRunning()
+                            + ", UDP datagrams sent=" + timerBroadcaster.getPacketsSent());
                 } else if ("quit".equals(cmd) || "exit".equals(cmd)) {
                     System.out.println("[ServerMain] Shutting down all services...");
                     break;

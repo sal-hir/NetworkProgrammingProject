@@ -426,6 +426,14 @@ public class PlayerApp extends JFrame implements QuizClientController.QuizListen
     }
 
     @Override
+    public void onUdpTimerStats(long lastSeq, long received, long outOfOrder, long lost) {
+        // [Member 3] Hover the timer to see live UDP packet statistics during the demo
+        timerLabel.setToolTipText("<html><b>UDP Timer (port " + Protocol.UDP_TIMER_PORT + ")</b><br>"
+                + "Last seq: " + lastSeq + "<br>Received: " + received
+                + "<br>Out-of-order: " + outOfOrder + "<br>Lost: " + lost + "</html>");
+    }
+
+    @Override
     public void onStatusUpdate(String statusText) {
         statusLabel.setText("Status: " + statusText);
     }

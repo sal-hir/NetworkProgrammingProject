@@ -8,7 +8,7 @@ A pure Java SE (Java 17+) multiplayer trivia game demonstrating five core Java N
 | :--- | :--- | :--- | :--- |
 | LAN Discovery Responder | `DiscoveryResponder` | `5003` | UDP (`NetworkInterface`, `InetAddress`, `DatagramSocket`) |
 | Core Game Engine | `NioGameServer` | `5000` | Non-blocking TCP (`Selector`, `ServerSocketChannel`, `SocketChannel`, `ByteBuffer`) |
-| Live Round Timer | `TimerBroadcaster` | `5001` -> Ephemeral (`0`) | UDP + `ScheduledExecutorService` |
+| Live Round Timer (Member 3) | `TimerBroadcaster` / `TimerUDPListener` | `5001` -> Ephemeral (`0`) | UDP (`DatagramSocket`, `DatagramPacket`) + dedicated `Thread`s. See [MEMBER3.md](MEMBER3.md) |
 | Match Receipt Exporter | `ReceiptServer` | `5002` | Blocking TCP (`ServerSocket`, `Socket`, `Executors.newFixedThreadPool`) |
 | Live Web Scoreboard | `WebBoardHTTP` | `8080` | HTTP/1.1 (`com.sun.net.httpserver.HttpServer`) |
 
