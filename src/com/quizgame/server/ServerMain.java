@@ -53,6 +53,8 @@ public class ServerMain {
                     System.out.println("[ServerMain] Phase=" + gameState.getPhase()
                             + ", Round=" + gameState.getCurrentRoundNumber() + "/" + gameState.getTotalRounds()
                             + ", Scores=" + gameState.getLeaderboardCsv()
+                            + ", NIO thread alive=" + nioGameServer.isRunning()
+                            + ", NIO commands=" + nioGameServer.getCommandsHandled()
                             + ", UDP timer thread alive=" + timerBroadcaster.isRunning()
                             + ", UDP datagrams sent=" + timerBroadcaster.getPacketsSent());
                 } else if ("quit".equals(cmd) || "exit".equals(cmd)) {

@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * [Concept 2] Java NIO Non-Blocking Selector TCP Server.
@@ -24,9 +25,11 @@ public class NioGameServer implements Runnable {
 
     private final GameState gameState;
     private final Map<SocketChannel, StringBuilder> readBuffers = new ConcurrentHashMap<>();
+    private final AtomicLong commandsHandled = new AtomicLong(0);
     private volatile boolean running = true;
     private Selector selector;
     private ServerSocketChannel serverChannel;
+    private Thread nioThread;
 
     public NioGameServer(GameState gameState) {
         this.gameState = gameState;
@@ -34,6 +37,7 @@ public class NioGameServer implements Runnable {
 
     @Override
     public void run() {
+        this.nioThread = Thread.currentThread();
         try {
             selector = Selector.open();
             serverChannel = ServerSocketChannel.open();
@@ -118,6 +122,7 @@ public class NioGameServer implements Runnable {
     private void handleCommand(SocketChannel client, String line) {
         String[] parts = line.split("\\|", -1);
         String command = parts[0].trim();
+        commandsHandled.incrementAndGet();
 
         switch (command) {
             case Protocol.CMD_JOIN -> {
@@ -140,7 +145,8 @@ public class NioGameServer implements Runnable {
                     InetAddress remoteIp = ((InetSocketAddress) client.getRemoteAddress()).getAddress();
                     InetSocketAddress udpAddr = new InetSocketAddress(remoteIp, udpPort);
                     GameState.PlayerSession session = gameState.registerPlayer(playerName, client, udpAddr);
-                    System.out.println("[NIO Server] Player joined: " + session.name + " (UDP " + udpAddr + ")");
+                    System.out.println("[NIO Server] [" + Thread.currentThread().getName() + "] Player joined: "
+                            + session.name + " (UDP " + udpAddr + ")");
                 } catch (IOException e) {
                     sendToChannel(client, Protocol.MSG_ERROR + "|Could not determine client address");
                 }
@@ -150,15 +156,27 @@ public class NioGameServer implements Runnable {
                     sendToChannel(client, Protocol.MSG_ERROR + "|Invalid ANSWER format");
                     return;
                 }
-                gameState.submitAnswer(client, parts[1], parts[2]);
+                boolean accepted = gameState.submitAnswer(client, parts[1], parts[2]);
+                System.out.println("[NIO Server] [" + Thread.currentThread().getName() + "] ANSWER from "
+                        + parts[1].trim() + ": " + parts[2].trim().toUpperCase()
+                        + (accepted ? " (accepted)" : " (ignored)"));
             }
             case Protocol.CMD_START -> {
+                System.out.println("[NIO Server] [" + Thread.currentThread().getName() + "] START_GAME requested");
                 if (!gameState.startGame()) {
                     sendToChannel(client, Protocol.MSG_ERROR + "|Cannot start game right now");
                 }
             }
             default -> sendToChannel(client, Protocol.MSG_ERROR + "|Unknown command: " + command);
         }
+    }
+
+    public boolean isRunning() {
+        return running && nioThread != null && nioThread.isAlive();
+    }
+
+    public long getCommandsHandled() {
+        return commandsHandled.get();
     }
 
     /**
