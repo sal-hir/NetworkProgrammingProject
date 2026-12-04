@@ -1,23 +1,12 @@
 package com.quizgame.server;
 
 import com.quizgame.common.Protocol;
-
 import java.io.IOException;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.NetworkInterface;
-import java.net.SocketException;
-import java.net.SocketTimeoutException;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 
-/**
- * [Concept 1] Addressing & UDP Broadcast Discovery Responder.
- * Inspects local NetworkInterfaces to advertise the host's IPv4 address over UDP port 5003.
- */
+ 
 public class DiscoveryResponder implements Runnable {
 
     private final String advertisedIp;
@@ -32,10 +21,7 @@ public class DiscoveryResponder implements Runnable {
         return advertisedIp;
     }
 
-    /**
-     * Enumerates all active NetworkInterfaces and selects the best non-loopback IPv4 LAN address,
-     * preferring physical LAN/Wi-Fi adapters over virtual host-only interfaces.
-     */
+    
     private String resolveBestLocalIpv4() {
         String preferredLanCandidate = null;
         String virtualLanCandidate = null;
